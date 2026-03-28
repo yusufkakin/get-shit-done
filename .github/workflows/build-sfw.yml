@@ -1,0 +1,36 @@
+name: Build DextersLab SFW Version
+
+on:
+  push:
+    branches: ["sfw-distribution"]
+  workflow_dispatch:
+
+jobs:
+  build-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Scrub Profanity
+        run: node sanitize.js
+
+      - name: Rename Package for DextersLab
+        run: |
+          npm pkg set name="@dexterslab/get-stuff-done"
+          npm pkg set description="Clean version of GSD for DextersLab"
+
+      - name: Create Installable Tarball
+        run: npm pack
+
+      - name: Upload Clean Package as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dexterslab-gsd-package
+          path: "*.tgz"
+          retention-days: 30
