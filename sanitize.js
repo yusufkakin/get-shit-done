@@ -2,28 +2,47 @@
 const fs = require("fs");
 const path = require("path");
 
-function sanitizeFiles(dir) {
-  const files = fs.readdirSync(dir);
-  for (const file of files) {
-    const fullPath = path.join(dir, file);
+function sanitizeAll(dir) {
+  const items = fs.readdirSync(dir);
 
-    if (fs.statSync(fullPath).isDirectory()) {
-      if (!fullPath.includes(".git") && !fullPath.includes("node_modules")) {
-        sanitizeFiles(fullPath);
+  for (const item of items) {
+    // Skip git and node_modules entirely
+    if (item === ".git" || item === "node_modules") continue;
+
+    const oldPath = path.join(dir, item);
+    let newPath = oldPath;
+
+    // 1. Physically rename the file or folder if it contains the blocked words
+    if (item.toLowerCase().includes("shit")) {
+      const newItemName = item
+        .replace(/get-shit-done/gi, "get-stuff-done")
+        .replace(/get shit done/gi, "get stuff done");
+
+      if (newItemName !== item) {
+        newPath = path.join(dir, newItemName);
+        fs.renameSync(oldPath, newPath);
       }
-    } else if (/\.(md|js|cjs|json|txt|ts)$/.test(fullPath)) {
-      let content = fs.readFileSync(fullPath, "utf8");
+    }
 
-      let newContent = content
+    const stats = fs.statSync(newPath);
+
+    // 2. If it is a directory, crawl inside it
+    if (stats.isDirectory()) {
+      sanitizeAll(newPath);
+    }
+    // 3. If it is a file we care about, scrub the text inside it
+    else if (/\.(md|js|cjs|json|txt|ts|yml|yaml)$/.test(newPath)) {
+      const content = fs.readFileSync(newPath, "utf8");
+      const newContent = content
         .replace(/get shit done/gi, "get stuff done")
         .replace(/get-shit-done/gi, "get-stuff-done");
 
       if (content !== newContent) {
-        fs.writeFileSync(fullPath, newContent);
+        fs.writeFileSync(newPath, newContent);
       }
     }
   }
 }
 
-sanitizeFiles(".");
-console.log("Sanitization complete.");
+sanitizeAll(".");
+console.log("Sanitization complete: Folders renamed and files scrubbed.");
